@@ -1,10 +1,11 @@
-# Task: Implement Voice Translation (Indo -> English)
+# Task: Implement API Integration, Language Selection, and TTS
 
-- [x] Add ML Kit Translation dependency to `libs.versions.toml`
-- [x] Add ML Kit Translation dependency to `app/build.gradle.kts`
-- [x] Create `TranslationManager.kt` helper class
-- [x] Update `MainActivity.kt` UI and Logic
-    - [x] Add `TextField` for Indonesian text
-    - [x] Add translated text display
-    - [x] Link Speech -> Input Box -> Translation
-- [x] Verify build and functionality
+- [ ] Add Retrofit, OkHttp, and Gson dependencies
+- [ ] Create `ApiService.kt` and network infrastructure (Dummy)
+- [ ] Create `TtsManager.kt` for Text-to-Speech
+- [ ] Update `MainActivity.kt`
+    - [ ] Add language selection dropdown (PAGU, MODOLE, TOWILIKO)
+    - [ ] Update UI to have a TextField with a side Record button
+    - [ ] Implement API call logic (Dummy)
+    - [ ] Add TTS playback button for translated text
+- [ ] Verify build and functionality

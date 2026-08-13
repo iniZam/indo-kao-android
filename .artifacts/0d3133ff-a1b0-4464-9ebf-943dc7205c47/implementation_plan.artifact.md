@@ -1,45 +1,49 @@
-# Implementasi Fitur Voice Translation (Indonesia -> Inggris)
+# Implementasi Fitur Penerjemahan Suara via API & Text-to-Speech
 
-Tujuannya adalah menambahkan fitur terjemahan otomatis. Aplikasi akan menerima input suara, mengubahnya menjadi teks, menuliskannya ke kotak input, lalu menerjemahkannya ke Bahasa Inggris.
+Rencana ini bertujuan untuk memodifikasi alur aplikasi agar mendukung pemilihan bahasa target (PAGU, MODOLE, TOWILIKO), mengirim data rekaman dan teks ke API eksternal, serta menambahkan fitur pembaca suara (Text-to-Speech) untuk hasil terjemahan.
 
 ## User Review Required
 
 > [!IMPORTANT]
-> Fitur ini menggunakan **Google ML Kit Translation**.
-> - Saat pertama kali dijalankan, aplikasi akan mengunduh model bahasa (Indo & Inggris) secara otomatis (membutuhkan koneksi internet sekitar ~30MB).
-> - Setelah model terunduh, penerjemahan dapat dilakukan secara **offline**.
+> Saya membutuhkan informasi berikut untuk menghubungkan aplikasi ke server:
+> 1. **URL API Endpoint**: Alamat server yang akan menerima data.
+> 2. **Struktur Respons API**: Bagaimana format JSON yang dikembalikan oleh server (contoh: `{"translated_text": "..."}`).
+> 3. **Autentikasi**: Apakah API memerlukan API Key atau Token?
 
 ## Proposed Changes
 
 ### [Dependencies]
 
 #### [MODIFY] [libs.versions.toml](file:///D:/kerjaan joki skripsi/indo-kao/gradle/libs.versions.toml)
-- Menambahkan library `com.google.mlkit:translate`.
+- Menambahkan library **Retrofit**, **OkHttp**, dan **Gson** untuk komunikasi API.
 
 #### [MODIFY] [build.gradle.kts](file:///D:/kerjaan joki skripsi/indo-kao/app/build.gradle.kts)
-- Mengimplementasikan library translation.
+- Mengimplementasikan dependensi networking yang baru ditambahkan.
 
 ### [Logic]
 
-#### [NEW] [TranslationManager.kt](file:///D:/kerjaan joki skripsi/indo-kao/app/src/main/java/com/example/indo_kao/TranslationManager.kt)
-- Membuat helper untuk mengelola proses terjemahan dari Bahasa Indonesia ke Bahasa Inggris menggunakan ML Kit.
-- Menangani pengecekan dan pengunduhan model bahasa.
+#### [NEW] [ApiService.kt](file:///D:/kerjaan joki skripsi/indo-kao/app/src/main/java/com/example/indo_kao/network/ApiService.kt)
+- Mendefinisikan interface Retrofit untuk pengiriman data (Multipart: Audio File + Text + Target Language).
+
+#### [NEW] [TtsManager.kt](file:///D:/kerjaan joki skripsi/indo-kao/app/src/main/java/com/example/indo_kao/TtsManager.kt)
+- Helper untuk mengelola `android.speech.tts.TextToSpeech` guna membacakan hasil terjemahan.
 
 #### [MODIFY] [MainActivity.kt](file:///D:/kerjaan joki skripsi/indo-kao/app/src/main/java/com/example/indo_kao/MainActivity.kt)
 - Memperbarui UI:
-    - Menambahkan `OutlinedTextField` untuk menampung teks hasil suara.
-    - Meletakkan tombol rekam di samping/dalam kotak input.
-    - Menambahkan area tampilan untuk "Translated Text" (Bahasa Inggris).
+    - Menambahkan **Dropdown Menu** untuk memilih Bahasa Tujuan (PAGU, MODOLE, TOWILIKO).
+    - Menambahkan tombol **Play (Speaker)** di samping hasil terjemahan.
+    - Menambahkan indikator loading saat menunggu respons API.
 - Menghubungkan alur:
-    1. Input Suara -> Teks (di kotak input).
-    2. Teks (di kotak input) -> Terjemahan Otomatis.
+    1. Rekam Suara + Extract Text (Lokal).
+    2. Kirim File Audio + Text + Bahasa ke API.
+    3. Tampilkan hasil dari API.
+    4. Klik tombol Speaker untuk membacakan hasil via TTS.
 
 ## Verification Plan
 
 ### Manual Verification
-1. Buka aplikasi.
-2. Tunggu indikator pengunduhan model bahasa selesai (jika baru pertama kali).
-3. Klik tombol mikrofon di samping kotak input.
-4. Ucapkan kalimat dalam Bahasa Indonesia.
-5. Pastikan teks muncul di kotak input dan terjemahan bahasa Inggris muncul di bawahnya secara otomatis.
-6. Coba ketik secara manual di kotak input dan pastikan terjemahan juga terupdate.
+1. Pilih bahasa "PAGU".
+2. Tekan tombol rekam dan ucapkan sesuatu.
+3. Tunggu hingga proses pengiriman ke API selesai.
+4. Pastikan teks hasil terjemahan muncul di layar.
+5. Klik tombol speaker dan pastikan suara (TTS) membacakan teks tersebut.
