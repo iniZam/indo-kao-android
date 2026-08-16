@@ -51,11 +51,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.example.indo_kao.network.ApiService
+import com.example.indo_kao.network.TranslationRequest
 import com.example.indo_kao.ui.theme.IndokaoTheme
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
 import java.io.File
-import kotlin.time.Duration.Companion.milliseconds
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
 
@@ -64,13 +67,23 @@ class MainActivity : ComponentActivity() {
     private var ttsManager: TtsManager? = null
     private var audioFile: File? = null
 
+    // Fungsi untuk membuat ApiService secara dinamis berdasarkan IP
+    private fun getApiService(ip: String): ApiService {
+        return Retrofit.Builder()
+            .baseUrl("http://$ip:8000/")
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(ApiService::class.java)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             var transcribedText by remember { mutableStateOf("") }
             var translatedText by remember { mutableStateOf("") }
-            var selectedLanguage by remember { mutableStateOf("PAGU") }
+            var selectedLanguage by remember { mutableStateOf("pagu") }
+            var serverIp by remember { mutableStateOf("192.168.10.192") }
             var isProcessing by remember { mutableStateOf(false) }
             val scope = rememberCoroutineScope()
 
@@ -95,6 +108,8 @@ class MainActivity : ComponentActivity() {
                         translatedText = translatedText,
                         selectedLanguage = selectedLanguage,
                         isProcessing = isProcessing,
+                        serverIp = serverIp,
+                        onIpChange = { serverIp = it },
                         onLanguageChange = { selectedLanguage = it },
                         onTextChange = { transcribedText = it },
                         onStartRecording = {
@@ -109,16 +124,31 @@ class MainActivity : ComponentActivity() {
                             recorder.stop()
                             speechToTextManager?.stop()
                             
-                            // Simulate API Call (Dummy)
-                            scope.launch {
+                            if (transcribedText.isNotEmpty()) {
                                 isProcessing = true
-                                delay(2000.milliseconds) // Simulating network delay
-                                translatedText = "[$selectedLanguage] Hasil terjemahan dari: $transcribedText"
-                                isProcessing = false
+                                scope.launch {
+                                    try {
+                                        val request = TranslationRequest(
+                                            teks = transcribedText,
+                                            bahasa_tujuan = selectedLanguage.lowercase()
+                                        )
+
+                                        val response = getApiService(serverIp).translateText(request)
+                                        if (response.isSuccessful) {
+                                            translatedText = response.body()?.teks_terjemahan ?: "Error: Kosong"
+                                        } else {
+                                            translatedText = "Error: ${response.code()}"
+                                        }
+                                    } catch (e: Exception) {
+                                        translatedText = "Error: ${e.message}"
+                                    } finally {
+                                        isProcessing = false
+                                    }
+                                }
                             }
                         },
                         onPlayTts = {
-                            ttsManager?.speak(translatedText)
+                            ttsManager?.speak(translatedText, Locale.getDefault())
                         }
                     )
                 }
@@ -141,6 +171,8 @@ fun TranslatorScreen(
     translatedText: String,
     selectedLanguage: String,
     isProcessing: Boolean,
+    serverIp: String,
+    onIpChange: (String) -> Unit,
     onLanguageChange: (String) -> Unit,
     onTextChange: (String) -> Unit,
     onStartRecording: () -> Unit,
@@ -150,7 +182,8 @@ fun TranslatorScreen(
     val context = LocalContext.current
     var isRecording by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
-    val languages = listOf("PAGU", "MODOLE", "TOWILIKO")
+    var tempIp by remember { mutableStateOf(serverIp) }
+    val languages = listOf("pagu", "modole", "towiliko")
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -176,7 +209,31 @@ fun TranslatorScreen(
             color = MaterialTheme.colorScheme.primary
         )
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // IP Configuration
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = tempIp,
+                onValueChange = { tempIp = it },
+                modifier = Modifier.weight(1f),
+                label = { Text("Server IP Address") },
+                textStyle = MaterialTheme.typography.bodySmall,
+                singleLine = true
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Button(onClick = { 
+                onIpChange(tempIp)
+                Toast.makeText(context, "IP Updated: $tempIp", Toast.LENGTH_SHORT).show()
+            }) {
+                Text("Set")
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
 
         // Language Selection Dropdown
         ExposedDropdownMenuBox(
@@ -185,7 +242,7 @@ fun TranslatorScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             OutlinedTextField(
-                value = selectedLanguage,
+                value = selectedLanguage.uppercase(),
                 onValueChange = {},
                 readOnly = true,
                 label = { Text("Pilih Bahasa Tujuan") },
@@ -201,7 +258,7 @@ fun TranslatorScreen(
             ) {
                 languages.forEach { language ->
                     DropdownMenuItem(
-                        text = { Text(language) },
+                        text = { Text(language.uppercase()) },
                         onClick = {
                             onLanguageChange(language)
                             expanded = false
@@ -213,7 +270,7 @@ fun TranslatorScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Input Area (Kotak input di samping ada tombol rekam)
+        // Input Area
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -277,7 +334,7 @@ fun TranslatorScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "$selectedLanguage (Hasil Terjemahan)",
+                    text = "${selectedLanguage.uppercase()} (Hasil Terjemahan)",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.secondary,
                     fontWeight = FontWeight.Bold
@@ -302,8 +359,21 @@ fun TranslatorScreen(
                 Text(
                     text = if (translatedText.isEmpty()) "Hasil terjemahan akan muncul di sini..." else translatedText,
                     fontSize = 18.sp,
-                    color = if (translatedText.isEmpty()) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface
+                    color = if (translatedText.isEmpty()) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth()
                 )
+
+                if (translatedText.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Button(
+                        onClick = onPlayTts,
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Dengarkan")
+                    }
+                }
             }
         }
     }
@@ -316,8 +386,10 @@ fun TranslatorPreview() {
         TranslatorScreen(
             transcribedText = "Halo, selamat pagi",
             translatedText = "Hello, good morning",
-            selectedLanguage = "PAGU",
+            selectedLanguage = "pagu",
             isProcessing = false,
+            serverIp = "192.168.1.1",
+            onIpChange = {},
             onLanguageChange = {},
             onTextChange = {},
             onStartRecording = {},

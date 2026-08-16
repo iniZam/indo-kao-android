@@ -17,8 +17,9 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         }
     }
 
-    fun speak(text: String) {
+    fun speak(text: String, locale: Locale = Locale.getDefault()) {
         if (isInitialized) {
+            tts?.setLanguage(locale)
             tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, null)
         }
     }
